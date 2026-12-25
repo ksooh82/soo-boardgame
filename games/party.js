@@ -88,7 +88,7 @@ h1{font-size:clamp(28px,7vw,42px);margin-right:auto}
 .rules{max-width:1080px;margin:auto;padding:32px max(12px,3vw) 90px}.rules h2{font-size:28px;margin-bottom:14px}.rules>div{display:grid;gap:18px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}.rules h3{margin:0 0 4px;font-size:18px}.rules p{margin:0}
 .play{display:grid;gap:10px;justify-items:center;grid-template-columns:minmax(0,1fr);align-content:start}
 .play .bd{display:block;width:100%;max-width:min(100%,640px,max(300px,calc(var(--r)*(100vh - 255px))));border-radius:12px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;font-family:"IBM Plex Sans KR",sans-serif}
-.play .h{fill:transparent;stroke:none}.play .h.ok{cursor:pointer}
+.play.my svg.dr{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}.play .h{fill:transparent;stroke:none}.play .h.ok{cursor:pointer}
 .play p{margin:0;text-align:center}.play .rw{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}.play .box{background:var(--bg);border-radius:12px;padding:10px;width:100%}
 .play .b{background:var(--bg)}.play .b.go{background:var(--go)}.play .b.on{outline:3px solid #ffd23f}.play .b:disabled{opacity:.45}
 .play .wh{border-bottom:3px solid var(--c)}
@@ -211,7 +211,18 @@ $('play').onclick=e=>{const t=e.target.closest('[data-mv],[data-pick],[data-set]
   if(d.set!==undefined){const[k,x]=d.set.split('=');ui[k]=ui[k]===x&&!t.dataset.keep?undefined:x}
   if(d.act!==undefined)G.act(R.s,mkV(R.s,meNow(),my(),ui),d.act);
   if(d.say!==undefined){const x=(ui.text||'').replace(/[\u0000-\u001f\u200b-\u200f\u2028-\u202e\u2060-\u2069]/g,'').replace(/\s+/g,' ').trim();if(x){if(ok(G,R.s,d.say+x))return commit(d.say+x);$('note').textContent=G.sayNo||'그렇게는 보낼 수 없어요. 다르게 써 보세요.'}return}
-  view()};
+  view();if(d.act!==undefined)fit()};
+// 조작 버튼(.fit)이 화면 아래로 밀렸으면, 판 윗부분이 가려지지 않는 만큼만 올린다
+function fit(){const f=$('play').querySelector('.fit'),b=$('play').querySelector('svg.bd');if(!f||!b)return;const d=f.getBoundingClientRect().bottom+10-innerHeight,top=b.getBoundingClientRect().top-root.querySelector('.bar').offsetHeight-4;if(d>0&&top>0)scrollBy({top:Math.min(d,top)})}
+// 끌어서 두는 게임(G.drag): 판 좌표로 바꿔 넘긴다. 끈 뒤에 따라오는 누름은 무시한다
+if(G.drag){let g=null,mute=0;const box=$('play'),call=(k,q)=>G.drag(R.s,mkV(R.s,meNow(),true,ui),k,g.p,q)&&view(),at=e=>({x:(e.clientX-g.r.left)/g.r.width*g.w,y:(e.clientY-g.r.top)/g.r.height*g.h});
+  box.addEventListener('pointerdown',e=>{const b=e.target.closest?.('svg.dr');if(!b||!R||!my()||g||e.button)return;const v=b.viewBox.baseVal;g={id:e.pointerId,r:b.getBoundingClientRect(),w:v.width,h:v.height,sx:e.clientX,sy:e.clientY,on:false};g.p=at(e)});
+  const mv_=e=>{if(!g||e.pointerId!==g.id)return;if(!R||!my()){g=null;return}if(!g.on&&Math.hypot(e.clientX-g.sx,e.clientY-g.sy)<9)return;g.on=true;call('move',at(e))};
+  const up=e=>{if(!g||e.pointerId!==g.id)return;if(R&&my()){if(g.on){mute=Date.now()+350;call('end',at(e))}else if(e.type==='pointerup')call('tap',g.p);fit()}g=null};
+  const no=e=>{if(Date.now()<mute&&box.contains(e.target)&&e.target.closest('svg')){e.stopPropagation();e.preventDefault()}};
+  addEventListener('pointermove',mv_);addEventListener('pointerup',up);addEventListener('pointercancel',up);addEventListener('click',no,true);
+  offs.push(()=>{removeEventListener('pointermove',mv_);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);removeEventListener('click',no,true)})}
+if(G.key){const f=e=>{if(!R||!my()||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]')||e.target.matches?.('input,textarea,select')||(e.key==='Enter'&&e.target.matches?.('button,a')))return;const z=G.key(R.s,mkV(R.s,meNow(),true,ui),e.key);if(!z)return;e.preventDefault();z.mv?commit(z.mv):view()};addEventListener('keydown',f);offs.push(()=>removeEventListener('keydown',f))}
 $('play').oninput=e=>{if(e.target.matches('input'))ui.text=e.target.value};
 $('play').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.h')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}else if(e.key==='Enter'&&e.target.matches('input')&&!e.isComposing)$('play').querySelector('[data-say]')?.click()};
 $('set').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;

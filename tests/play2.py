@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     A,B,C,D=P;A.wait_for_timeout(500)
     def ov(p,w):
         x=p.evaluate("[...document.documentElement.querySelectorAll('*')].length&&document.documentElement.scrollWidth-innerWidth");assert x<=0,(w,x)
-    def lobby(p):p.evaluate("location.hash='list'");p.wait_for_selector('#hub:not([hidden])')
+    def lobby(p):p.evaluate("location.hash='list'");p.wait_for_timeout(80);p.locator('#lv[open]').count() and p.click('#lvO');p.wait_for_selector('#hub:not([hidden])')
     def enter(p,name,k=0):
         lobby(p);p.fill('#q',name);p.wait_for_timeout(60);p.locator('#games .go a').nth(k).click();p.wait_for_selector('.duel,.pty,#boards');
         p.wait_for_timeout(250)
@@ -45,8 +45,8 @@ with sync_playwright() as pw:
                 for p in(A,C):p.locator('.dhit').nth(112 if p is A else 50).click();p.click('#d-put')
                 A.wait_for_timeout(300);assert DB['game/omok']['b']['m']=='HH' and DB['game/omok~2']['b']['m']=='DF',(DB['game/omok']['b'],DB['game/omok~2']['b'])
                 A.click('#chB');A.fill('#chI','안녕 <b>1</b>');A.click('#chF .ok');B.wait_for_selector('#chT:not([hidden])');assert B.inner_text('#chT')=='민수: 안녕 <b>1</b>';assert C.locator('#chT').is_hidden();A.screenshot(path=SH+'/chat-m.png');B.click('#chT');B.fill('#chI','잘 부탁해요');B.click('#chF .ok');A.wait_for_function("document.querySelectorAll('#chL p').length===2");A.click('#chX');B.click('#chX')
-                C.click('#tbR');C.screenshot(path=SH+'/rooms-pc.png');C.locator('#rmL a').first.click();C.wait_for_timeout(500);assert '관전 중' in C.inner_text('#tbS'),C.inner_text('#tbS');assert '관전' in C.inner_text('#d-note');C.screenshot(path=SH+'/watch-pc.png');A.wait_for_timeout(200);assert '관전 1명' in A.inner_text('#tbS')
-                A.click('#d-a-resign');A.click('#d-a-resign');A.wait_for_timeout(1500);assert '비워요' in A.inner_text('#tbS'),A.inner_text('#tbS');A.screenshot(path=SH+'/over-m.png');A.wait_for_timeout(15500);x=DB['game/omok'];assert x['A'] is None and x['B'] is None and not x['over'],x;assert '앉으세요' in A.inner_text('#d-say');assert DB['game/omok~2']['A'];print('방·관전·채팅·자동 비우기 OK')
+                C.click('#tbR');C.screenshot(path=SH+'/rooms-pc.png');C.locator('#rmL a').first.click();C.wait_for_timeout(100);C.locator('#lv[open]').count() and C.click('#lvO');C.wait_for_timeout(500);assert '관전 중' in C.inner_text('#tbS'),C.inner_text('#tbS');assert '관전' in C.inner_text('#d-note');C.screenshot(path=SH+'/watch-pc.png');A.wait_for_timeout(200);assert '관전 1명' in A.inner_text('#tbS')
+                A.click('#d-a-resign');A.click('#d-a-resign');A.wait_for_timeout(1500);assert '비워요' in A.inner_text('#tbS'),A.inner_text('#tbS');A.screenshot(path=SH+'/over-m.png');A.wait_for_timeout(15500);x=DB['game/omok'];assert x['A'] is None and x['B'] is None and not x['over'],x;assert '앉으세요' in A.inner_text('#d-say');assert not DB['game/omok~2'].get('A');print('방·관전·채팅·자동 비우기 OK')
         for p in P:lobby(p)
         A.wait_for_timeout(300);A.screenshot(path=SH+'/lobby2-m.png')
     CAT=A.evaluate("window.CATALOG.map(g=>({id:g.id,name:g.name,players:g.players,modes:g.modes}))");R=random.Random(3)
@@ -54,7 +54,7 @@ with sync_playwright() as pw:
         for mi,m in enumerate(g['modes']):
             if only and m['id'] not in only and g['id'] not in only:continue
             if g['id'] in SKIP or g['id']=='baghchal' or (not only and g['id'] in('omok','othello','checkers','mancala')):continue
-            for p in P:p.evaluate(f"location.hash='{m['id']}'")
+            for p in P:p.evaluate(f"location.hash='{m['id']}'");p.wait_for_timeout(80);p.locator('#lv[open]').count() and p.click('#lvO')
             A.wait_for_selector('.pty,.duel');A.wait_for_timeout(350)
             if A.locator('.duel').count():
                 A.click('#d-seatA button');B.wait_for_timeout(150);C.click('#d-seatB button');A.wait_for_function("document.querySelector('#d-say').textContent==='내 차례'",timeout=5000)

@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     def halfboard():
         go(A,'othello');go(B,'othello');A.click('#d-seatA button');B.wait_for_timeout(500);B.click('#d-seatB button');w(500)
         A.locator('.dhit.on').first.click();w(500)
-        A.evaluate("location.hash='list'");w(500);B.click('[data-a=kick]');B.click('[data-a=kick]');w(400);B.click('[data-a=leave]');w(700)
+        A.goto('about:blank');w(500);B.click('[data-a=kick]');B.click('[data-a=kick]');w(400);B.click('[data-a=leave]');w(700)
         x=G('othello');assert not x['A'] and not x['B'],x
         go(C,'othello');C.click('#d-seatA button');w(600);m=G('othello')['b']['m'];return m=='' or '새 사람이 앉았는데 전 판의 수가 남음: '+m
     T('도중에 나간 방은 새 판으로 시작한다',halfboard)
@@ -45,7 +45,7 @@ with sync_playwright() as pw:
     def stale():
         go(A,'checkers');go(B,'checkers');A.click('#d-seatA button');w(400);E.ctl('lost','ua');w(300)
         for i in range(3):B.click('#d-seatB button');w(200);B.click('[data-a=leave]');w(200)
-        B.click('#d-seatB button');w(300);B.goto(E.base+'/index.html#list');w(500);r0=G('checkers')['rev'];A.click('[data-a=leave]');w(300);A.reload();A.wait_for_timeout(1500)
+        B.click('#d-seatB button');w(300);B.goto('about:blank');w(500);r0=G('checkers')['rev'];A.click('[data-a=leave]');w(300);A.reload();A.wait_for_timeout(1500)
         x=G('checkers');return x['rev']>=r0 and bool(x['B']) or f"끊겨 있던 화면이 최신 자리를 옛것으로 덮음 rev {r0}->{x['rev']}"
     T('끊겼던 휴대폰이 최신 기록을 덮지 않는다',stale)
     def link():

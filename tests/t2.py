@@ -23,19 +23,19 @@ with sync_playwright() as pw:
     def quick():go(A,'omok');A.click('#chB');assert A.locator('#chQ').count()==0;A.fill('#chI','안녕');A.click('#chF .ok');w(300);assert A.locator('#chL p').count()==1;A.screenshot(path='/tmp/chat.png');A.click('#chX')
     T('채팅에 퀵 메시지가 없고 채팅은 된다',quick)
     def forfeit():
-        two('othello');[mv(p) for p in(A,B,A,B)];B.evaluate("location.hash='list'");w(11000);t=A.inner_text('#tbS');assert '상대가 나갔어요' in t,t;A.screenshot(path='/tmp/away.png');w(4500)
+        two('othello');[mv(p) for p in(A,B,A,B)];B.goto('about:blank');w(11000);t=A.inner_text('#tbS');assert '상대가 나갔어요' in t,t;A.screenshot(path='/tmp/away.png');w(4500)
         x=G('othello');assert x['over'] and x['w']==[0],x;w(1200);t=A.inner_text('#tbS');assert '승점 +3' in t,t;A.screenshot(path='/tmp/win.png');w(15500);x=G('othello');assert not x['A'] and not x['B'] and x['b']['m']=='',x;r=G('rank~othello')['p'];assert (r['ua']['w'],r['ub']['l'])==(1,1),r
     T('둘이 하다 한 명이 오래 나가면 남은 사람이 이기고 승점 3점',forfeit)
     def back():
-        two('checkers');mv(A);B.evaluate("location.hash='list'");w(8000);B.evaluate("location.hash='checkers'");w(9000);x=G('checkers');assert not x['over'] and x['A'] and x['B'] and len(x['b']['m'])>0,x;mv(B);assert len(G('checkers')['b']['m'])>=4 or 1
+        two('checkers');mv(A);B.goto('about:blank');w(8000);go(B,'checkers');w(9000);x=G('checkers');assert not x['over'] and x['A'] and x['B'] and len(x['b']['m'])>0,x;mv(B);assert len(G('checkers')['b']['m'])>=4 or 1
     T('잠깐 나갔다 돌아오면 판이 그대로',back)
     def allgone():
-        for p in(A,B):p.evaluate("location.hash='list'")
+        for p in(A,B):p.goto('about:blank')
         C.goto(E.base+'/index.html');C.wait_for_timeout(1500);assert '체커' not in C.inner_text('#live'),C.inner_text('#live');w(20000);x=G('checkers');assert not x['A'] and not x['B'] and not x['over'],x;assert 'rank~checkers' not in E.db()['game']
     T('모두 나간 방은 목록에서 숨고 승점 없이 정리된다',allgone)
     def waiting():
-        go(A,'hex');A.click('#d-seatA button');w(400);A.evaluate("location.hash='list'");w(16000);assert not G('hex')['A']
-        go(A,'dots');A.click('[data-a=sit]');go(B,'dots');B.click('[data-a=sit]');w(400);A.evaluate("location.hash='list'");w(11000);ids=[q['id'] for q in G('dots')['ps']];assert ids==['ub'],ids;B.click('[data-a=leave]')
+        go(A,'hex');A.click('#d-seatA button');w(400);A.goto('about:blank');w(16000);assert not G('hex')['A']
+        go(A,'dots');A.click('[data-a=sit]');go(B,'dots');B.click('[data-a=sit]');w(400);A.goto('about:blank');w(11000);ids=[q['id'] for q in G('dots')['ps']];assert ids==['ub'],ids;B.click('[data-a=leave]')
     T('기다리다 오래 나가면 그 자리만 빈다',waiting)
     def kill():
         go(A,'hex');c=A.context.new_cdp_session(A)
@@ -72,7 +72,7 @@ with sync_playwright() as pw:
     def bagh():
         go(A,'baghchal');go(B,'baghchal');A.click('#seatA button');w(400);B.click('#seatB button');w(500);x=G('table');assert x['A'] and x['B'],x
         q=B if '내 차례' in B.inner_text('#say') else A;q.locator('.pt.on').first.dispatch_event('click');w(500);x=G('table');assert len(x['bs'][0]['m'])==2,x
-        A.evaluate("location.hash='list'");w(17000);x=G('table');assert x['over'] or not x['A'],x;w(17000);x=G('table');assert not x['A'] and x['bs'][0]['m']=='',x
+        A.goto('about:blank');w(17000);x=G('table');assert x['over'] or not x['A'],x;w(17000);x=G('table');assert not x['A'] and x['bs'][0]['m']=='',x
     T('바그찰도 똑같이 된다',bagh)
     print('오류',E.errs[:4])
 E.close()
