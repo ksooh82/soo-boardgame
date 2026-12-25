@@ -160,8 +160,8 @@ function lobby(){ // 접속자와 열린 대국
   const names=new Map;for(const{x}of tables)for(const s of seatsOf(x))if(s?.id&&clean(s.n))names.set(s.id,clean(s.n));
   for(const p of peers){const n=clean(p.presence?.n);if(n)names.set(p.presence.uid??p.by,n)}
   const ps=[...seen].map(([id,m])=>`${names.has(id)?names.get(id)+'님':'손님'}(${m?nameOf(m):'게임 고르는 중'})`);
-  $('who').textContent=room?(ps.length?`함께 접속 중: ${ps.slice(0,5).join(', ')}${ps.length>5?` 외 ${ps.length-5}명`:''}`:'지금은 혼자 있어요. 공유로 친구를 한 번 초대하면 모든 게임을 같이 할 수 있어요.')
-    :net0?'함께 할 사람을 공유로 초대해 보세요.':'게임을 고르세요.';
+  $('who').textContent=room?(ps.length?`함께 접속 중: ${ps.slice(0,5).join(', ')}${ps.length>5?` 외 ${ps.length-5}명`:''}`:window.BG_PUBLIC?'지금은 혼자 있어요. 친구 초대를 눌러 링크를 보내면 바로 함께 할 수 있어요.':'지금은 혼자 있어요. 친구 초대를 눌러 링크를 보내 보세요.')
+    :net0?'친구 초대를 눌러 링크를 보내 보세요.':'게임을 고르세요.';
   const rows=[];
   for(const{id,x}of tables){const[d,t]=id.split('~'),m=MODES.find(m=>m.doc===d);if(!m||x.over||!seatsOf(x).length)continue;rows.push(roomRow(m,+t||1,x))}
   rows.sort((a,b)=>a.r-b.r);$('liveBox').hidden=!rows.length;
@@ -227,18 +227,14 @@ function chatOpen(v){$('ch').hidden=!v;$('chB').setAttribute('aria-expanded',v);
 $('chB').onclick=()=>chatOpen($('ch').hidden);$('chX').onclick=()=>chatOpen(false);$('chT').onclick=()=>chatOpen(true);
 $('chF').onsubmit=e=>{e.preventDefault();say($('chI').value);$('chI').value='';$('chI').focus()};$('chQ').onclick=e=>{const q=e.target.closest('button')?.dataset.q;if(q)say(q)};
 
-/* 친구 초대: 권한은 공유 창에서만 줄 수 있어서, 이메일을 주고받는 일을 쉽게 돕는다. 이메일은 어디에도 저장하지 않는다 */
-const LINK='https://claude.ai/artifact/V6DqVZPnv762mjykp8tNY2',copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch{return false}};
+/* 친구 초대: 누구나 들어올 수 있는 웹사이트 주소를 보낸다 */
+const LINK='https://ksooh82.github.io/soo-boardgame/',copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch{return false}};
 async function invite(){if(window.BG_PUBLIC){const u=location.href.replace(/#list$/,''),g=modeOf(at),ok=await copy(`${g?g.g.name:'보드게임'} 같이 해요! 링크를 열고 닉네임만 정하면 바로 할 수 있어요.\n${u}`);$('ivH').textContent='친구 초대';$('ivB').innerHTML='<p>이 링크만 있으면 로그인 없이 누구나 함께 할 수 있어요.</p><input id="ivT" readonly aria-label="초대 링크">';$('ivT').value=u;$('ivE').textContent=ok?'초대 문구를 복사했어요. 카톡 등에 붙여 넣으세요.':'위의 링크를 복사해 보내세요.';$('iv').showModal();return}
-  let own=false;try{const u=await window.claude?.use?.('user');own=!!u&&(await u.canEdit())}catch{}
-  $('ivE').textContent='';$('ivH').textContent=own?'친구 초대':'같이 하기 요청';
-  $('ivB').innerHTML=own?`<ol><li>친구에게 링크를 보내세요. 친구는 이 화면에서 요청 문구를 만들어 보낼 수 있어요.</li><li>받은 문구를 아래에 붙여 넣고 이메일을 복사하세요. 여러 명도 한꺼번에 됩니다.</li><li>페이지 위의 공유 버튼을 눌러 이메일을 붙여 넣고 ‘편집자’로 초대하세요.</li></ol><button data-i="link">초대 링크 복사</button><textarea id="ivT" rows="3" aria-label="받은 요청 문구" placeholder="받은 요청 문구를 붙여 넣으세요"></textarea><button class="ok" data-i="mails">이메일만 복사</button><p>편집자는 페이지를 고칠 수도 있으니 아는 사람만 초대하세요.</p>`
-    :`<p>링크로는 구경할 수 있고, 온라인으로 함께 하려면 방 주인의 초대가 필요해요. Claude에 가입한 이메일을 적고 문구를 복사해 방 주인에게 보내세요.</p><input id="ivT" type="email" autocomplete="email" aria-label="내 이메일" placeholder="내 이메일"><button class="ok" data-i="ask">요청 문구 복사</button>`;
+  $('ivE').textContent='';$('ivH').textContent='친구 초대';
+  $('ivB').innerHTML=`<p>누구나 링크만으로 함께 할 수 있는 <b>웹사이트 게임방</b>이 따로 있어요. 로그인도 초대도 필요 없어요.</p><button class="ok" data-i="link">웹사이트 링크 복사</button><a class="rm" href="${LINK}" target="_blank" rel="noopener" style="text-decoration:none"><span>웹사이트 게임방 열기</span></a><p>이 Claude 페이지의 판과 웹사이트의 판은 서로 따로예요. 친구와는 같은 곳에서 만나세요.</p>`;
   $('iv').showModal()}
 $('inv').onclick=invite;$('ivX').onclick=()=>$('iv').close();
-$('ivB').onclick=async e=>{const i=e.target.closest('button')?.dataset.i;if(!i)return;const v=$('ivT').value,ms=[...new Set(v.match(/[^\s,;:<>()"']+@[^\s,;:<>()"']+\.[a-z]{2,}/gi)||[])];let t='';
-  if(i==='link')t=`보드게임 같이 해요!\n${LINK}`;else if(!ms.length){$('ivE').textContent='이메일 주소를 확인해 주세요.';return}else t=i==='mails'?ms.join(', '):`보드게임방에 초대해 주세요!\n${nick?'닉네임: '+nick+'\n':''}이메일: ${ms[0]}`;
-  if(await copy(t))$('ivE').textContent=i==='mails'?`${ms.length}명의 이메일을 복사했어요. 공유 창에 붙여 넣으세요.`:'복사했어요. 카톡 등에 붙여 넣어 보내세요.';else{$('ivT').value=t;$('ivT').select?.();$('ivE').textContent='자동 복사가 막혀 있어요. 위의 글을 직접 복사해 주세요.'}};
+$('ivB').onclick=async e=>{if(!e.target.closest('[data-i]'))return;$('ivE').textContent=await copy(`보드게임 같이 해요! 링크를 열고 닉네임만 정하면 바로 할 수 있어요.\n${LINK}`)?'복사했어요. 카톡 등에 붙여 넣어 보내세요.':LINK};
 
 $('nkOpen').onclick=()=>askNick();$('nkX').onclick=()=>$('nk').close();
 $('nkF').onsubmit=e=>{e.preventDefault();const n=clean($('nkI').value);
