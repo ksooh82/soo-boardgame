@@ -126,6 +126,7 @@ aside{display:grid;gap:12px;align-content:start}
 .seat{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--bg)}
 .seat.turn{background:var(--go);color:var(--goink)}
 .seat div{flex:1}.seat svg{width:46px;height:46px;flex:none}.seat svg+svg{margin-left:-20px}
+.seat>span{display:flex;align-items:center;flex:none}.bfa~svg{width:27px;height:27px;margin:20px 0 0 -15px}.bfa~svg+svg{margin-left:-12px}
 .seat b{display:block;font-size:17px;overflow-wrap:anywhere;line-height:1.3}.seat small{font-size:14px;display:block}
 .seat button{flex:none}
 .row{display:flex;flex-wrap:wrap;gap:8px}.row button{background:var(--bg)}.row button.go{background:var(--go)}
@@ -217,6 +218,7 @@ function drawBoard(k){
   if(q>=0)mk+=`<circle cx="${X(q)}" cy="${Y(q)}" r="44" fill="#fff" stroke="#b3122e" stroke-width="5"/>`;
   e.mk.innerHTML=mk;e.pc.innerHTML=men(s.b);
   const m=cur(k),o=prev[k];
+  if(l&&o!==null&&m.length===o.length+2&&m.startsWith(o))window.FX?.play(l.over>=0?'take':'wood');
   if(l&&o!==null&&m.length===o.length+2&&m.startsWith(o)&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
     const u=e.pc.querySelector(`[data-p="${l.to}"]`);
     if(l.from>=0)u?.animate([{transform:`translate(${X(l.from)-X(l.to)}px,${Y(l.from)-Y(l.to)}px)`},{transform:'none'}],{duration:240,easing:'ease-out'});
@@ -246,15 +248,18 @@ function headline(){
   const k=active(P),tn=P[k].turn;
   return !online?`${k+1}번 판 · ${NAME[tn]} 차례`:!me?`${k+1}번 판 · ${who(owner(tn,k))} 차례`:myTurn(k)?`내 차례 · ${k+1}번 판 ${NAME[tn]}`:`상대 차례 · ${k+1}번 판`}
 
+const snd={};
 function panel(){
   const me=mine(),o=end(),s=S[t];
   $('say').textContent=headline();
   for(const p of['A','B']){const e=$('seat'+p),x=s[p],[b,sm]=e.children[1].children,btn=e.children[2];
     e.children[0].innerHTML=ks().map(k=>`<svg aria-hidden="true"><use href="#${side(p,k)==='T'?'tiger':'goat'}"/></svg>`).join('');
+    {const fa=online&&x&&api.face?.(x.id)||'';if(fa)e.children[0].insertAdjacentHTML('afterbegin',`<i class="bfa">${fa}</i>`);e.children[0].onclick=()=>{if(online&&S[t][p]?.id===uid)api.editFace?.()}}
     e.classList.toggle('turn',!o&&both()&&(online?owner(P[active(P)].turn,active(P))===p:t==='c'?P[0].turn===side(p,0):owner(P[active(P)].turn,active(P))===p));
     b.textContent=online&&!x?'빈자리':who(p);
     sm.textContent=(t==='c'?NAME[side(p,0)]:ks().map(k=>`${k+1}번 판 ${NAME[side(p,k)]}`).join(' · '))+(online&&x?(x.id===uid?' · 나':room&&peers.length?(here(x.id)?' · 접속 중':' · 자리 비움'):''):'');
     btn.hidden=!online||!ready||!!x||(!!me&&moves()>0);btn.textContent=me?'이쪽으로':'앉기'}
+  if(!online||ready)window.FX?.state(snd,t+(online?'o':'l'),!o?online&&both()&&ks().some(myTurn)?'me':'':o.w==='D'?'even':!online||!me?'done':o.w===me?'win':'lose');
   $('nickL').hidden=!online||!!me;
   const ok=canSec(),tb=$('tm').children[1];
   if(!tb.children.length)tb.innerHTML=SECS.map(v=>`<button data-s="${v}">${v?v+'초':'없음'}</button>`).join('');
@@ -399,7 +404,7 @@ let dead=false;boot(api.saved);
 return{ // 로비가 쓰는 약속: 화면 전환, 새 버전 때 상태 보관, 나가기
   mode:id=>{const y=id===ID.d?'d':'c';if(y!==t)mode(y,online)},
   snap:()=>({L,Lsec,online,t,tstep}),
-  nick:rename,
+  nick:rename,face:panel,
   leave(){dead=true;for(const y in timer)clearTimeout(timer[y]);offs.forEach(f=>f())}}
 };
 })();

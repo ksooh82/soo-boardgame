@@ -4,13 +4,13 @@ set -e; S=/home/claude/site; D=${OUT:-/home/claude/soo-boardgame}; export D
 mkdir -p $D/games; cp -r $S/games/. $D/games/; cp $S/firebase.js $S/firebase-config.js $D/; cp /home/claude/rules.json $D/database.rules.json; touch $D/.nojekyll
 python3 - <<'P'
 s=open('/home/claude/site/index.html',encoding='utf8').read()
-a='<script src="games/duel.js"></script>';assert s.count(a)==1
+a='<script src="games/fx.js"></script>';assert s.count(a)==1
 s=s.replace(a,'<script src="firebase-config.js"></script>\n<script src="firebase.js"></script>\n'+a)
 b='<title>Soo 보드게임방</title>';assert s.count(b)==1
 s=s.replace(b,b+'\n<meta name="description" content="링크만 있으면 로그인 없이 친구와 함께 하는 보드게임방">\n<meta property="og:title" content="Soo 보드게임방"><meta property="og:description" content="링크를 열고 닉네임만 정하면 바로 함께 할 수 있어요.">\n<link rel="icon" href="games/baghchal/cover.svg">')
 import hashlib,glob,re
 v=hashlib.sha1(b''.join(open(f,'rb').read() for f in sorted(glob.glob('/home/claude/site/**/*.js',recursive=True)))).hexdigest()[:8]
-s=re.sub(r'(src=")((?:games/|firebase)[\w-]+\.js)"',r'\1\2?v='+v+'"',s)
+s=re.sub(r'(src=")((?:games/|firebase)[\w-]*\.js)"',r'\1\2?v='+v+'"',s)
 c="s.src=`games/${id}/game.js`";assert s.count(c)==1;s=s.replace(c,"s.src=`games/${id}/game.js?v="+v+"`")
 open(__import__('os').environ['D']+'/index.html','w',encoding='utf8').write(s)
 P

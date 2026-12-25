@@ -5,8 +5,12 @@
 //   start(n,rnd,o)                 처음 상태. turn(차례인 자리), win(null 또는 이긴 자리 목록, 빈 목록은 무승부)
 //   moves(s) / legal(s,mv)         둘 수 있는 수(문자열) 목록 / 수가 너무 많은 게임의 검사 함수
 //   play(s,mv,rnd)                 s 를 직접 고친다. 무작위는 반드시 rnd 로(모두의 화면이 같아야 함)
+//   css, keys                      추가 모양. @keyframes 는 겹쳐 적을 수 없어서 keys 에 따로 적는다
 //   view(s,v)                      화면 HTML. v={me,my,ui,n,nm(i),can(mv)}
 //       data-mv 수 두기 · data-pick 고르기(v.ui.sel) · data-set "이름=값" · data-act G.act(s,v,이름) 호출 · data-say 입력글 보내기
+//   hold(앞,수,뒤)                0보다 크면 그 ms 동안 결과를 감추고 v.film={mv,at,ms,next} 로 뽑는 장면을 보여 준다. cues(앞,수,뒤,v) 는 [[ms,소리]]
+//   live(s,v)                      기록에 남지 않는 실시간 몸짓. v.put({...}) 로 내 것을 보내고 v.lv(자리) 로 읽는다. 누가 바꿀 때마다 불린다
+//   beat(s,v)                      0보다 크면 그 간격(ms)으로 심장 소리. v.face(자리,표정) 은 그 사람의 아바타
 //   hidden 손패가 있는 게임, noundo 무르기 없음, opt {name,vals}, score(s,i), note(s,v), end(s,v), rules, tut
 (()=>{
 const J=JSON.stringify,SECS=[0,10,20,30,60];
@@ -77,7 +81,7 @@ h1{font-size:clamp(28px,7vw,42px);margin-right:auto}
 #p-seats{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr))}
 #p-seats.even{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seat{display:flex;gap:7px;align-items:center;padding:6px 8px;border-radius:12px;background:var(--bg);border-left:7px solid var(--c);line-height:1.25}
-.seat.turn{background:var(--go);color:var(--goink)}.seat div{flex:1}.seat b{display:block;font-size:15px;overflow-wrap:anywhere}.seat small{font-size:13px;display:block}.seat strong{font:400 24px/1 "Do Hyeon",sans-serif}
+.seat.turn{background:var(--go);color:var(--goink)}.seat .av{flex:none;width:36px;height:36px;margin:-1px 0}.seat .av svg{width:36px;height:36px}.seat .av.me{cursor:pointer}.seat div{flex:1}.seat b{display:block;font-size:15px;overflow-wrap:anywhere}.seat small{font-size:13px;display:block}.seat strong{font:400 24px/1 "Do Hyeon",sans-serif}
 .seat button{padding:4px 8px;font-size:13px}
 .set{background:var(--bg);border-radius:14px;padding:14px;display:grid;gap:10px}.set p{margin:0}
 .set ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}.set li{display:flex;gap:10px;padding:6px 10px;border-radius:8px}.set li b{flex:none;width:2.6em}.set li.now{background:var(--go);color:var(--goink)}
@@ -107,6 +111,7 @@ dialog h2{font-size:28px;margin:0 0 10px;outline:none}dialog>p{margin:12px 0 14p
 #p-pic{background:${G.theme.deep};color:#fff6e6;border-radius:12px;padding:8px;max-height:44vh;overflow:hidden;pointer-events:none}#p-pic .bd{max-width:min(300px,40vh*var(--r))}#p-pic:has(.bd.wide) .bd{max-width:100%}
 .nav{display:flex;gap:8px;justify-content:space-between;align-items:center}.nav button{background:#e6d8c2;color:var(--goink)}.nav button.go{background:var(--goink);color:#fff6e6}
 [hidden]{display:none!important}${G.css||''}}
+${G.keys||''}
 </style><div class="pty">
 <div class="top"><a class="back" href="#list">게임 목록</a><h1>${G.name}</h1><button id="p-help">룰 설명</button><claude-header></claude-header><div class="tabs"><button id="p-on">온라인</button><button id="p-lo">한 기기</button></div></div>
 <div class="main"><div class="bar"><p id="p-say" role="status">준비하는 중…</p><p id="p-note"></p><b id="p-sec" hidden></b><div id="p-time" hidden><i></i></div></div><div class="wrap">
@@ -123,23 +128,35 @@ const $=i=>root.querySelector('#p-'+i),offs=[],AT=G.id+(api.table>1?'--'+api.tab
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const cntOk=n=>n>=G.min&&n<=G.max&&(!G.counts||G.counts.includes(n));
 let online=true,S=blank(),L=null,Lo=0,Lsec=0,R=null,uid=null,db=null,room=null,peers=[],ready=false,canWrite=false,dbKey=J(S),busy=false,again=false,timer=0,sure='',netMsg='서버에 연결하는 중…',tstep=-1,dead=false,ui={sel:[]},seen=-1,lastKey='';
-const ck={key:'',left:0,at:Date.now()},newUi=()=>({sel:[]}),seed=()=>Math.floor(Math.random()*2**31);
+const ck={key:'',left:0,at:Date.now()},snd={},FX=window.FX;let film=null,lvI={},lvSig='',beatAt=0;const newUi=()=>({sel:[]}),seed=()=>Math.floor(Math.random()*2**31);
 const cfg=()=>online?(S.on?{n:S.ps.length,o:S.o,seed:S.seed}:null):L;
 const mv=()=>online?boardOf(S).m:L?L.m:[];
-const mine=()=>online?S.ps.findIndex(p=>p.id===uid):-1;
+const mine=()=>online?S.ps.findIndex(p=>p.id===uid):-1,meNow2=r=>online?mine():r.s.turn;
 const secs=()=>online?S.sec:Lsec;
 const end=()=>!R?null:online&&S.res!==null?{quit:true,w:S.res<0?[]:[S.res]}:R.s.win!==null?{w:R.s.win}:null;
 const name=i=>online?S.ps[i]?.n||`${i+1}번`:`${i+1}번`;
 const here=id=>peers.some(p=>(p.by===id||p.presence?.uid===id)&&p.presence?.at===AT);
 const meNow=()=>online?mine():R?R.s.turn:-1;
-const my=()=>!!R&&!end()&&(online?ready&&mine()===R.s.turn:!(G.hidden&&seen!==R.s.turn));
+const my=()=>!!R&&!film&&!end()&&(online?ready&&mine()===R.s.turn:!(G.hidden&&seen!==R.s.turn));
 
 function draw(){
-  if(dead)return;const c=cfg();R=c?run(G,c,mv(),R):null;
-  const key=[online,online?S.g:L?.seed,!!c].join();if(key!==lastKey){lastKey=key;ui=newUi();seen=-1}
+  if(dead)return;const c=cfg(),old=R,m=mv();R=c?run(G,c,m,R):null;
+  const key=[online,online?S.g:L?.seed,!!c].join(),same=key===lastKey;if(!same){lastKey=key;ui=newUi();seen=-1;film=null;lvI={};if(G.live&&online)api.presence({lv:null})}
+  // 방금 한 수만 늘었으면 소리를 내고, 결과를 감출 게임이면 그동안 앞 장면에 머문다
+  const one=same&&old&&R&&R!==old&&R.m.length===old.m.length+1&&old.m.every((x,i)=>x===m[i])&&(!online||ready);
+  const was=film;if(film&&(!R||m.length!==film.n||Date.now()>=film.end))film=null;
+  if(one&&!was){const z=m.at(-1),ms=G.hold&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&!document.hidden?G.hold(old.s,z,R.s):0,v=mkV(old.s,meNow2(old),false,ui);
+    if(ms){film={n:m.length,mv:z,at:Date.now(),end:Date.now()+ms,ms,next:R.s,old};setTimeout(()=>film&&draw(),ms+15)}else FX?.move(G.id,old.s,R.s,z,{mine:online&&mine()===old.s.turn});
+    for(const[t,n]of G.cues?.(old.s,z,R.s,v,ms)||[])setTimeout(()=>!dead&&(n==='buzz'?FX?.buzz([90,40,160]):FX?.play(n)),t)}
+  if(film)R=film.old;
+  else if(!online||ready){const e=end();FX?.state(snd,online?'o':'l',!e?online&&my()?'me':'':e.quit&&!e.w.length?'':!e.w.length||e.w.length===R.s.n?'even':!online||mine()<0?'done':e.w.includes(mine())?'win':'lose')}
   panel();if(R)view();else{$('play').innerHTML=c?'<p>기록을 읽지 못했어요.</p>':G.idle?G.idle():'';if(!c)$('play').innerHTML=demo(G.min)}}
 function demo(n){try{const s=G.start(G.demoN||n,mk(7),0);s.n=G.demoN||n;s.o=0;s.turn??=0;s.win??=null;return`<div style="opacity:.55;pointer-events:none;width:100%;display:grid;gap:10px;justify-items:center" inert>${G.view(s,mkV(s,-1,false,newUi()))}</div>`}catch{return''}}
-function mkV(s,me,m,u){let L0=null;const can=x=>{if(!m)return false;if(G.legal)return ok(G,s,x);L0??=new Set(G.moves(s));return L0.has(x)};return{me,my:m,ui:u,n:s.n,nm:i=>esc(name(i)),can,PC,over:s.win!==null||!!end()}}
+const lvAll=()=>online?S.ps.map((p,i)=>i===mine()?lvI:peers.find(q=>(q.by===p.id||q.presence?.uid===p.id)&&q.presence?.lv?.k===AT&&q.presence.lv.g===S.g)?.presence.lv||{}):R?range(R.s.n).map(i=>i===R.s.turn?lvI:{}):[];
+const face=(i,mood)=>online?S.ps[i]&&api.face?.(S.ps[i].id,mood)||'':FX?.face(FX.auto('seat'+i),mood)||'';
+function lvPut(o){lvI={...lvI,...o};if(online)api.presence({lv:{k:AT,g:S.g,...lvI}});lvSee()}
+function lvSee(){if(!G.live||!R)return;const x=J(lvAll());if(x===lvSig)return;lvSig=x;if(!film)G.live(R.s,mkV(R.s,meNow(),my(),ui));view()}
+function mkV(s,me,m,u){let L0=null;const can=x=>{if(!m)return false;if(G.legal)return ok(G,s,x);L0??=new Set(G.moves(s));return L0.has(x)};return{me,my:m,ui:u,n:s.n,nm:i=>esc(name(i)),can,PC,over:s.win!==null||!film&&!!end(),lv:i=>lvAll()[i]||{},put:lvPut,face,film,seated:!online||mine()>=0}}
 function view(){
   const s=R.s,m=my(),box=$('play');
   if(!online&&G.hidden&&!end()&&seen!==s.turn){box.className='play';box.innerHTML=`<div class="curt"><h2>${esc(name(s.turn))} 차례</h2><p>다른 사람이 보지 않게 휴대폰을 건네받은 뒤 눌러 주세요.</p><button class="go big" data-seen="1">내 패 보기</button></div>`;return}
@@ -168,7 +185,7 @@ function panel(){
   const me=mine(),o=end(),s=R?.s;$('say').textContent=headline();
   $('note').textContent=!R||online&&!ready?(online&&ready&&S.ps.length&&me<0&&!S.on?'빈자리에 앉으면 함께 할 수 있어요.':''):o?(o.quit?(o.w.length?'기권으로 끝났어요.':''):G.end?.(s,{...mkV(s,me,false,ui),nm:name})||''):(online&&boardOf(S).auto?'시간이 지나 무작위로 두어졌어요. ':'')+(online&&me<0?'관전 중 · ':'')+(G.note?.(s,{...mkV(s,online?me:s.turn,my(),ui),nm:name})||'');
   const n=R?s.n:online?S.ps.length:0;
-  $('seats').classList.toggle('even',n===2||n===4);$('seats').innerHTML=range(n).map(i=>{const p=online?S.ps[i]:null,away=p&&p.id!==uid&&room&&peers.length&&!here(p.id);return`<div class="seat ${R&&!o&&s.turn===i?'turn':''}" style="--c:${PC[i]}"><div><b>${esc(name(i))}</b><small>${p?(p.id===uid?'나':away?'자리 비움':'접속 중'):''}</small></div>${R?`<strong>${G.score?.(s,i)??''}</strong>`:away&&me>=0?`<button data-kick="${i}">비우기</button>`:''}</div>`}).join('');
+  $('seats').classList.toggle('even',n===2||n===4);$('seats').innerHTML=range(n).map(i=>{const p=online?S.ps[i]:null,away=p&&p.id!==uid&&room&&peers.length&&!here(p.id);return`<div class="seat ${R&&!o&&s.turn===i?'turn':''}" style="--c:${PC[i]}">${p?`<span class="av ${p.id===uid?'me':''}">${api.face?.(p.id)||''}</span>`:''}<div><b>${esc(name(i))}</b><small>${p?(p.id===uid?'나':away?'자리 비움':'접속 중'):''}</small></div>${R?`<strong>${G.score?.(s,i)??''}</strong>`:away&&me>=0?`<button data-kick="${i}">비우기</button>`:''}</div>`}).join('');
   $('set').hidden=!!R||online&&!ready;if(!R&&!(online&&!ready)){const h=setHTML();if($('set').innerHTML!==h)$('set').innerHTML=h}
   $('nickL').hidden=!online||me>=0;$('on').setAttribute('aria-pressed',online);$('lo').setAttribute('aria-pressed',!online);
   const ask=boardOf(S).ask;$('askBox').hidden=!(online&&R&&!o&&me>=0&&ask!==null&&ask!==me);if(ask!==null)$('askBox').firstChild.textContent=`${name(ask)}님이 한 수 무르기를 요청했어요.`;
@@ -232,7 +249,7 @@ $('set').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return
   else if(d.a==='sit')insist(sit)
   else if(d.a==='leave')insist(()=>{if(mine()>=0&&!S.on)setMeta({ps:S.ps.filter(p=>p.id!==uid)})})
   else if(d.a==='start'&&cntOk(S.ps.length)){const k=Math.floor(Math.random()*S.ps.length);begin([...S.ps.slice(k),...S.ps.slice(0,k)])}};
-$('seats').onclick=e=>{const k=e.target.closest('[data-kick]')?.dataset.kick;if(k!==undefined&&!S.on)setMeta({ps:S.ps.filter((_,i)=>i!==+k)})};
+$('seats').onclick=e=>{if(e.target.closest('.av.me'))return api.editFace?.();const k=e.target.closest('[data-kick]')?.dataset.kick;if(k!==undefined&&!S.on)setMeta({ps:S.ps.filter((_,i)=>i!==+k)})};
 root.querySelector('.side').onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a,me=mine();if(!a)return;
   if((a==='quit'||a==='fresh'&&!end())&&sure!==a){sure=a;panel();return}sure='';
   if(a==='undo'){let i=L.m.length-1;L.m=L.m.slice(0,i);R=null;keep();draw()}
@@ -247,7 +264,7 @@ root.querySelector('.side').onclick=e=>{const a=e.target.closest('[data-a]')?.da
   if(a==='leave')insist(()=>{if(mine()>=0&&(!S.on||end()))setMeta({ps:S.ps.filter(p=>p.id!==uid),on:false,res:null,g:S.g+(S.on?1:0)})})};
 $('nickE').onclick=()=>api.editNick();
 function rename(){$('nick').textContent=api.nick;const me=mine();if(!ready||!api.nick||me<0||S.ps[me].n===api.nick)return;setMeta({ps:S.ps.map((p,i)=>i===me?{id:uid,n:api.nick}:p)})}
-function auto(t){const a=G.moves(R.s);if(!a.length)return;const m=a[Math.random()*a.length|0];ui=newUi();if(online)setB({m:[...mv(),m],ask:null,auto:t});else{L.m=[...L.m,m];keep();draw()}}
+function auto(t){if(film)return;const a=G.moves(R.s);if(!a.length)return;const m=a[Math.random()*a.length|0];ui=newUi();if(online)setB({m:[...mv(),m],ask:null,auto:t});else{L.m=[...L.m,m];keep();draw()}}
 $('on').onclick=()=>{online=true;R=null;draw()};$('lo').onclick=()=>{online=false;R=null;draw()};
 
 /* 카운트다운: duel.js 와 같은 방식. 지금 둘 사람이 나가 있으면 멈춘다 */
@@ -256,14 +273,16 @@ function tick(){
   const sec=secs(),run=sec>0&&!!R&&!end()&&(!online||ready),bar=root.querySelector('.bar');
   $('sec').hidden=$('time').hidden=!run;bar.classList.toggle('timed',run);if(!run){ck.key='';bar.classList.remove('hurry');return}
   const me=mine(),key=[online,S.g,L?.seed,mv().length].join();if(key!==ck.key){ck.key=key;ck.left=sec}
-  const stop=online?!!room&&!here(S.ps[R.s.turn].id):$('tut').open||G.hidden&&seen!==R.s.turn;if(!stop)ck.left-=dt;
+  const stop=online?!!room&&!here(S.ps[R.s.turn].id):$('tut').open||G.hidden&&seen!==R.s.turn||!!film;if(!stop&&!film)ck.left-=dt;
   const left=Math.max(0,ck.left);$('sec').textContent=stop?'멈춤':Math.ceil(left);$('sec').classList.toggle('stop',stop);$('time').firstChild.style.transform=`scaleX(${left/sec})`;bar.classList.toggle('hurry',left<=5);
-  const lim=!online||me===R.s.turn?0:me>=0?-3-me*.6:-1/0;if(!stop&&ck.left<=lim)auto(true)}
+  const cs=Math.ceil(left);if(cs!==ck.c){ck.c=cs;if(!stop&&!film&&cs>0&&cs<=5&&my())FX?.play('tick')}
+  if(film)return;const lim=!online||me===R.s.turn?0:me>=0?-3-me*.6:-1/0;if(!stop&&ck.left<=lim)auto(true)}
 offs.push((iv=>()=>clearInterval(iv))(setInterval(tick,200)));
+if(G.beat)offs.push((iv=>()=>clearInterval(iv))(setInterval(()=>{if(dead||!R||film||end()||document.hidden)return;const b=G.beat(R.s,mkV(R.s,meNow(),my(),ui));if(b&&Date.now()-beatAt>=b){beatAt=Date.now();FX?.play('heart')}},100)));
 
 /* 그림 룰 설명 */
 const D=(n,sd,ms=[],o={})=>{const s=G.start(n,mk(sd),0);s.n=n;s.o=0;s.turn??=0;s.win??=null;ms.forEach((m,i)=>G.play(s,m,rndAt(sd,i)));return D.s(s,o)};
-D.s=(s,{me=0,sel=[],ui:u={},my:m=true}={})=>{s.n??=G.min;s.o??=0;s.win??=null;s.turn??=0;return G.view(s,{me,my:m,ui:{sel,...u},n:s.n,nm:i=>['나','지연','민수','하늘','소라','준호','유나','태오'][i],can:x=>m&&ok(G,s,x),PC,over:false})};
+D.s=(s,{me=0,sel=[],ui:u={},my:m=true}={})=>{s.n??=G.min;s.o??=0;s.win??=null;s.turn??=0;return G.view(s,{me,my:m,ui:{sel,...u},n:s.n,nm:i=>['나','지연','민수','하늘','소라','준호','유나','태오'][i],lv:()=>({}),face:(i,m)=>window.FX?.face(FX.auto('seat'+i),m)||'',can:x=>m&&ok(G,s,x),PC,over:false})};
 function tut(i){tstep=i;const[h,p,x]=G.tut[i],last=i===G.tut.length-1;$('tH').textContent=h;$('tP').textContent=x;
   let pic='';try{pic=typeof p==='function'?p(D):p}catch(e){console.error(e)}$('pic').innerHTML=`<div class="play my">${pic}</div>`;
   $('tN').innerHTML=(i?'<button data-n="-1">이전</button>':'<button data-n="x">건너뛰기</button>')+`<span>${i+1} / ${G.tut.length}</span>`+(last?'<button class="go" data-n="x">시작하기</button>':'<button class="go" data-n="1">다음</button>');
@@ -277,7 +296,7 @@ async function connect(){
   if(!n||!n.db){netMsg='온라인으로 하려면 claude.ai에 로그인해야 해요. 한 기기에서는 바로 할 수 있어요.';online&&draw();return}
   uid=n.uid;canWrite=n.canWrite;db=n.db;
   const slow=setTimeout(()=>{if(!ready&&!dead){netMsg='아직 연결되지 않았어요. claude.ai에 로그인했는지 확인해 주세요.';panel()}},10000);
-  offs.push(()=>clearTimeout(slow),api.peers((r,ps)=>{if(dead)return;room=r;peers=ps;panel()}));
+  offs.push(()=>clearTimeout(slow),api.peers((r,ps)=>{if(dead)return;room=r;peers=ps;panel();lvSee()}));
   offs.push(db.doc(DOC).onSnapshot(s=>{if(dead)return;if(s.exists)take(s.data());if(!s.metadata.fromCache&&!ready){ready=true;clearTimeout(slow);netMsg=canWrite?'':NOWRITE;draw();rename()}},
     ()=>{if(dead)return;db=null;ready=false;netMsg='서버 연결이 끊겼어요. 페이지를 다시 열어 주세요.';draw()}))}
 
@@ -285,7 +304,7 @@ async function connect(){
   if(l&&cntOk(l.n)&&Array.isArray(l.m)&&(()=>{try{return run(G,l,l.m)}catch{return null}})()){L=l;Lo=l.o}
   $('nick').textContent=api.nick;api.at(G.id);online=d?.online??true;draw();
   if(d?.tstep>=0&&G.tut[d.tstep])tut(d.tstep);else if(!d&&!store.get('bg-rule-'+G.id))tut(0);connect()}
-return{mode(){},snap:()=>({id:G.id,L,online,tstep}),nick:rename,leave(){dead=true;clearTimeout(timer);offs.forEach(f=>f?.())}}
+return{mode(){},face:()=>{panel();if(R)view()},snap:()=>({id:G.id,L,online,tstep}),nick:rename,leave(){dead=true;if(G.live)api.presence({lv:null});clearTimeout(timer);offs.forEach(f=>f?.())}}
 };
 window.party.core={run,ok,mk,rndAt};
 })();
