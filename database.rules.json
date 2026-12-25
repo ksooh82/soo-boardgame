@@ -1,0 +1,28 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "game": {
+      ".read": "auth != null",
+      "$id": { ".write": "auth != null", ".validate": "newData.isString() && newData.val().length < 200000 && $id.length < 60" }
+    },
+    "chat": {
+      "$room": {
+        ".read": "auth != null",
+        "$uid": { ".write": "auth != null && auth.uid === $uid", ".validate": "newData.isString() && newData.val().length < 6000 && $room.length < 60" }
+      }
+    },
+    "users": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null && auth.uid === $uid", "profile": { ".validate": "newData.isString() && newData.val().length < 500" }, "$other": { ".validate": false } }
+    },
+    "presence": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "auth != null && (data.exists() ? data.child('by').val() === auth.uid : newData.child('by').val() === auth.uid)",
+        "by": { ".validate": "newData.val() === auth.uid" },
+        "p": { ".validate": "newData.isString() && newData.val().length < 1000" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

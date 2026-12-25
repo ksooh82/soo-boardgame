@@ -1,0 +1,28 @@
+// 요트 다이스: 주사위 5개를 세 번까지 굴려 족보 채우기. 2~6명
+(()=>{
+const CAT=['1','2','3','4','5','6','초이스','포카드','풀하우스','스몰','라지','요트'],DESC=['1의 합','2의 합','3의 합','4의 합','5의 합','6의 합','모두의 합','같은 수 4개','3개 + 2개','이어진 수 4개','이어진 수 5개','같은 수 5개'];
+const use=n=>n>4?[3,4,5,6,7,8,10,11]:PT.range(12),sum=d=>d.reduce((a,b)=>a+b,0);
+function pts(d,c){const k=[0,0,0,0,0,0,0];d.forEach(x=>k[x]++);if(c<6)return k[c+1]*(c+1);const run=n=>[1,2,3].some(a=>PT.range(n,a).every(x=>k[x]));
+  return[sum(d),Math.max(...k)>3?sum(d):0,k.includes(3)&&k.includes(2)?sum(d):0,run(4)?15:0,k.slice(2,6).every(x=>x)&&(k[1]||k[6])?30:0,k.includes(5)?50:0][c-6]}
+const start=n=>({d:[0,0,0,0,0],left:3,sc:PT.range(n).map(()=>Array(12).fill(null)),cats:use(n),turn:0,last:null});
+const up=(s,i)=>sum(s.sc[i].slice(0,6).map(x=>x||0)),bonus=(s,i)=>s.cats.length===12&&up(s,i)>=63?35:0,total=(s,i)=>sum(s.sc[i].map(x=>x||0))+bonus(s,i);
+const moves=s=>{if(s.left===3)return['r0'];const o=s.cats.filter(c=>s.sc[s.turn][c]===null).map(c=>'c'+c);if(s.left)for(let m=0;m<31;m++)o.push('r'+m);return o};
+function play(s,m,rnd){const x=+m.slice(1);if(m[0]==='r'){s.d=s.d.map((v,i)=>s.left<3&&x>>i&1?v:rnd(6)+1);s.left--;return}
+  const p=pts(s.d,x);s.sc[s.turn][x]=p;s.last={p:s.turn,c:x,v:p};PT.next(s);s.left=3;
+  if(s.sc.every(r=>s.cats.every(c=>r[c]!==null))){const t=s.sc.map((_,i)=>total(s,i)),M=Math.max(...t);s.win=t.flatMap((v,i)=>v===M?[i]:[])}}
+function view(s,v){const first=s.left===3,keep=v.ui.sel.map(Number),mask=keep.reduce((a,i)=>a|1<<i,0),n=s.n;
+  const dice=PT.row(s.d.map((x,i)=>PT.die(first?0:x,first||!s.left?'disabled':`data-pick="${i}"`,keep.includes(i)&&!first?'on':'')).join(''),'yd');
+  const btn=v.my?(s.left?PT.btn(first?'주사위 굴리기':mask===31?'다시 굴릴 주사위를 남기세요':`${mask?'고른 것은 두고 ':''}다시 굴리기 (${s.left}번 남음)`,`data-mv="r${first?0:mask}"`,'go yg'):'<p>점수를 적을 칸을 누르세요.</p>'):'';
+  const cell=(c,i)=>{const x=s.sc[i][c],my=v.my&&i===s.turn&&!first;return x!==null?`<span class="yc ${s.last&&s.last.p===i&&s.last.c===c?'nw':''}">${x}</span>`:my?`<button class="yc cn" data-mv="c${c}" aria-label="${CAT[c]} ${pts(s.d,c)}점">${pts(s.d,c)}</button>`:'<span class="yc"></span>'};
+  const lab=c=>{const t=`<b>${c<6?`<svg viewBox="0 0 60 60">${PT.die(c+1).match(/<circle.*\/>/)[0]}</svg>`:CAT[c]}</b><small>${DESC[c]}</small>`;return v.my&&!first&&s.sc[s.turn][c]===null?`<button class="yl" data-mv="c${c}">${t}</button>`:`<span class="yl">${t}</span>`};
+  return dice+btn+(!first&&s.left&&v.my?'<p>남길 주사위나 점수 칸을 누르세요.</p>':'')+`<div class="yt" style="grid-template-columns:minmax(96px,1.6fr) repeat(${n},minmax(0,1fr))"><span class="yl"></span>${PT.range(n).map(i=>`<span class="yc hd" style="--c:${PC(i)}">${v.nm(i)}</span>`).join('')}
+   ${s.cats.map(c=>lab(c)+PT.range(n).map(i=>cell(c,i)).join('')+(c===5&&s.cats.length===12?`<span class="yl sb"><b>보너스</b><small>위 합 63 이상 +35</small></span>`+PT.range(n).map(i=>`<span class="yc sb">${bonus(s,i)?'+35':up(s,i)+'/63'}</span>`).join(''):'')).join('')}<span class="yl sb"><b>합계</b></span>${PT.range(n).map(i=>`<span class="yc sb"><b>${total(s,i)}</b></span>`).join('')}</div>`}
+const PC=i=>PT.PC[i];
+const st=(d,left,sc,x={})=>({d,left,sc:sc.map(o=>PT.range(12).map(i=>o[i]??null)),cats:use(2),turn:0,last:null,n:2,...x});
+window.BOARD_GAMES.yacht=party({id:'yacht',doc:'yacht',name:'요트 다이스',min:2,max:6,noundo:true,theme:{bg:'light-dark(#1f6f9c,#103a53)',deep:'light-dark(#134e70,#082536)',ink:'#134e70'},
+  css:`#p-pic .die:not(.sd){width:42px;height:42px;min-height:42px}.play .yg{min-height:52px;font-size:18px;padding:8px 22px}.yd{min-height:62px}.play .yd .die{width:58px;height:58px}.yt{display:grid;width:100%;gap:2px;background:#0003;border-radius:10px;padding:3px}.yt>*{background:#fff8ea;color:#1c2b36;min-height:40px;display:flex;align-items:center;padding:0 6px;border-radius:4px;line-height:1.15}
+.play .yt button{border-radius:4px;background:#fff8ea}.yt .yl{gap:1px 6px;text-align:left;justify-content:flex-start;align-content:center;flex-wrap:wrap}.yt .yl small{font-size:12px;opacity:.8}.yt .yl b{font-size:14px;white-space:nowrap}.yt .yl svg{width:26px;height:26px;display:block;background:#1c2b36;border-radius:5px;fill:#fff}.yt .yc{justify-content:center;font-size:16px;font-weight:600;padding:0}.play .yt .cn{background:#ffe38a;font-weight:600}.yt .nw{background:#bfe3c6}.yt .sb{background:#d8e6ee;font-size:14px}.yt .hd{background:var(--c);color:#fff;font-size:12px;overflow:hidden;text-align:center;overflow-wrap:anywhere;max-height:40px}`,
+  start,moves,play,view,pts,total,setup:n=>n>4?'빨리 끝나게 족보 8개만, 보너스 없음':'족보 12개 모두, 보너스 있음',score:total,note:(s,v)=>s.last&&s.left===3?`${v.nm(s.last.p)}: ${s.last.c<6?s.last.c+1+'의 합':CAT[s.last.c]} ${s.last.v}점`:'',end:s=>`가장 높은 점수는 ${Math.max(...PT.range(s.n).map(i=>total(s,i)))}점이에요.`,
+  rules:[['한 차례','주사위 5개를 굴리고, 남길 것을 골라 나머지를 두 번까지 다시 굴릴 수 있어요. 그다음 점수표 한 칸을 꼭 채웁니다. 조건이 안 맞으면 0점이에요.'],['위쪽 칸','1~6 칸은 그 숫자가 나온 주사위의 합입니다. 위쪽 합이 63점 이상이면 보너스 35점을 받아요.'],['아래쪽 칸','초이스와 포카드, 풀하우스는 주사위 다섯 개의 합, 스몰 스트레이트 15점, 라지 스트레이트 30점, 요트 50점입니다. 같은 수 5개는 풀하우스로 치지 않아요.'],['승리','칸을 모두 채우면 끝나고, 합계가 가장 높은 사람이 이깁니다.']],
+  tut:[['남길 주사위를 골라요',D=>D.s(st([5,5,2,5,3],2,[{},{}]),{sel:['0','1','3']}),'첫 번째로 굴린 뒤, 남기고 싶은 주사위를 누르세요. 노란 테두리는 두고 나머지만 다시 굴려요. 모두 세 번까지 굴릴 수 있어요.'],['점수 칸을 하나 채워요',D=>D.s(st([5,5,5,5,3],0,[{0:2,6:21},{2:9,9:15}])),'노란 칸에는 지금 주사위로 받을 점수가 보여요. 매 차례 한 칸을 꼭 채워야 하고, 한 번 채운 칸은 바꿀 수 없어요.'],['족보를 노려요',D=>PT.row([1,2,3,4,5].map(x=>PT.die(x)).join(''))+'<p>라지 스트레이트 30점</p>'+PT.row([2,2,2,6,6].map(x=>PT.die(x)).join(''))+'<p>풀하우스 18점(다섯 개의 합)</p>'+PT.row([4,4,4,4,4].map(x=>PT.die(x)).join(''))+'<p>요트 50점!</p>','표를 모두 채웠을 때 합계가 가장 높으면 이겨요. 5~6명이면 표가 8칸으로 줄어 더 빨리 끝납니다.']]});
+})();

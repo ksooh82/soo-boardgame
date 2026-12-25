@@ -1,0 +1,2 @@
+// Firebase 웹 앱 연결값. 웹페이지에 공개되는 값이며, 데이터 보호는 database.rules.json 의 규칙이 맡는다.
+window.BG_FIREBASE={apiKey:'AIzaSyCxyh_15TUtOpqKpk-s84FK9-LXVci8TMw',authDomain:'soo-boardgame.firebaseapp.com',databaseURL:'https://soo-boardgame-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'soo-boardgame',storageBucket:'soo-boardgame.firebasestorage.app',messagingSenderId:'796705858857',appId:'1:796705858857:web:0cfd4e4eb016948c188338'};
