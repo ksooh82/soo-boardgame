@@ -172,15 +172,19 @@ function put(x){S=x;sure='';share();save();draw()}
 const setMeta=p=>put({...S,...p,rev:S.rev+1});
 const setBoard=p=>{const b=boardOf(S);put({...S,b:{...b,...p,rev:b.rev+1}})};
 const newGame=p=>{const g=S.g+1;put({...S,res:null,...p,g,rev:S.rev+1,b:board(g)})};
+// 겹친 저장에서 밀린 앉기·일어나기는 4초 동안 최신 기록 위에 다시 한다
+let redo=null;const insist=f=>{redo={t:Date.now()+4000,f};f()},again_=()=>{if(redo)Date.now()>redo.t?redo=null:redo.f()};
 const share=()=>api.presence({st:{game:G.id,tb:api.table||1,s:S}});
 function take(raw,fromDb){
   const x=norm(G,raw);if(!x)return;if(fromDb)dbKey=J(x);
-  const n=merge(S,x);if(J(n)!==J(S)){S=n;share();draw()}
+  const n=fromDb&&x.rev===S.rev?{...x,b:later(S.b,x.b)?S.b:x.b}:merge(S,x);if(J(n)!==J(S)){S=n;share();draw()}
+  again_();
   if(J(S)!==dbKey&&canWrite&&ready){clearTimeout(timer);timer=setTimeout(()=>J(S)!==dbKey&&save(),700+Math.random()*900)}}
 async function save(){
   if(!db||!canWrite||!ready)return;if(busy){again=true;return}
   busy=true;const x=S;
-  try{await db.doc(DOC).set({...x,over:!!(x.res||history(G,boardOf(x).m)?.at(-1).win!=null)});dbKey=J(x);if(netMsg.startsWith('저장'))netMsg=''}
+  const mm=boardOf(x).m,wn=x.res?sideOf(x.res):history(G,mm)?.at(-1).win??null;
+  try{await db.doc(DOC).set({...x,over:wn!==null,w:wn===null?null:wn==='D'?[0,1]:[wn],q:!!x.res,mv:mm.length/G.len});dbKey=J(x);if(netMsg.startsWith('저장'))netMsg=''}
   catch(e){if(e?.code==='invalid_argument'){canWrite=false;netMsg=room?'이 계정은 저장 권한이 없어요. 상대가 함께 접속해 있는 동안 둘 수 있습니다.':'이 계정은 관전만 할 수 있어요. 게임 주인에게 편집자로 초대해 달라고 하세요.'}
     else{netMsg='저장이 늦어지고 있어요. 다시 시도합니다.';if(!dead)setTimeout(save,2500)}}
   busy=false;panel();if(again){again=false;save()}}
@@ -201,7 +205,8 @@ $('hits').onkeydown=e=>{const k=+e.target.dataset?.k;if(!(k>=0))return;
   const h=hits[k];let best=-1,bv=1/0;hits.forEach((q,j)=>{const dx=q.x-h.x,dy=q.y-h.y,a=dx*d[0]+dy*d[1],b=Math.abs(dx*d[1])+Math.abs(dy*d[0]);if(a>1&&a+b*3<bv){bv=a+b*3;best=j}});
   if(best>=0){$('hits').childNodes[k].setAttribute('tabindex',-1);foc=best;const t=$('hits').childNodes[best];t.setAttribute('tabindex',0);t.focus()}};
 if(G.confirm)$('put').onclick=()=>{const z=legal()[pend];if(z?.mv)commit(z.mv)};
-for(const p of['A','B'])$('seat'+p).querySelector('button').onclick=()=>{if(S[p]||!uid||!ready)return;const me=mine();setMeta({[p]:{id:uid,n:api.nick},...(me?{[me]:null}:{})})};
+for(const p of['A','B'])$('seat'+p).querySelector('button').onclick=()=>{if(S[p]||!uid||!ready)return;insist(()=>{const me=mine(),x={id:uid,n:api.nick};if(me===p||S[p])return;
+  !S.A&&!S.B&&(cur()||S.res)?newGame({[p]:x}):setMeta({[p]:x,...(me?{[me]:null}:{})})})}; // 모두 떠난 방에 남은 판은 치우고 새로 시작
 $('tm').children[1].onclick=e=>{const v=e.target.closest('button')?.dataset.s;if(v===undefined||!canSec()||+v===secs())return;
   if(online)setMeta({sec:+v});else{Lsec=+v;store.set('bg-sec-'+G.id,v);draw()}};
 $('nickE').onclick=()=>api.editNick();
@@ -217,7 +222,7 @@ $('acts').onclick=e=>{const a=e.target.closest('button')?.dataset.a,me=mine();if
   if(a==='ask'&&boardOf(S).ask===null)setBoard({ask:sideOf(me)});
   if(a==='resign')setMeta({res:foe(me)});
   if(a==='kick')setMeta({[foe(me)]:null});
-  if(a==='leave')setMeta({[me]:null});
+  if(a==='leave')insist(()=>{const me=mine();if(!me)return;S[foe(me)]?setMeta({[me]:null}):newGame({[me]:null})});
   if(a==='same')newGame({});
   if(a==='swap')newGame({A:S.B,B:S.A})};
 function mode(on){online=on;draft='';sel=pend=-1;prev=null;sure='';draw()}

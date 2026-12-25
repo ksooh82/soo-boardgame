@@ -282,15 +282,19 @@ function put(x){S[t]=x;sure='';share();save(t);draw()}
 const setMeta=p=>put({...S[t],...p,rev:S[t].rev+1});
 const setBoard=(k,p)=>{const b=boardOf(S[t],k);put({...S[t],bs:S[t].bs.map((x,i)=>i===k?{...b,...p,rev:b.rev+1}:x)})};
 const newGame=p=>{const g=S[t].g+1;put({...S[t],res:null,...p,g,rev:S[t].rev+1,bs:S[t].bs.map(()=>board(g))})};
+// 겹친 저장에서 밀린 앉기·일어나기는 4초 동안 최신 기록 위에 다시 한다
+let redo=null;const insist=f=>{redo={t:Date.now()+4000,f};f()},again_=()=>{if(redo)Date.now()>redo.t?redo=null:redo.f()};
 function share(){api.presence({st:{game:'baghchal',tb:TB,c:S.c,d:S.d}})}
 function take(raw,y,fromDb){
   const x=norm(raw,y);if(!x)return;if(fromDb)dbKey[y]=J(x);
-  const n=merge(S[y],x);if(J(n)!==J(S[y])){S[y]=n;share();draw()}
+  const n=fromDb&&x.rev===S[y].rev?{...x,bs:x.bs.map((b,k)=>later(S[y].bs[k],b)?S[y].bs[k]:b)}:merge(S[y],x);if(J(n)!==J(S[y])){S[y]=n;share();draw()}
+  if(y===t)again_();
   if(J(S[y])!==dbKey[y]&&canWrite&&ready){clearTimeout(timer[y]);timer[y]=setTimeout(()=>J(S[y])!==dbKey[y]&&save(y),700+Math.random()*900)}}
 async function save(y){
   if(!db||!canWrite||!ready)return;if(busy[y]){again[y]=true;return}
   busy[y]=true;const x=S[y];
-  try{await db.doc(docOf(y)).set({...x,over:!!outcome(x.bs.map((_,k)=>replay(boardOf(x,k).m,TYPE[y].max)),x.res)});dbKey[y]=J(x);if(netMsg.startsWith('저장'))netMsg=''}
+  const oc=outcome(x.bs.map((_,k)=>replay(boardOf(x,k).m,TYPE[y].max)),x.res);
+  try{await db.doc(docOf(y)).set({...x,over:!!oc,w:!oc?null:oc.w==='D'?[0,1]:[oc.w==='A'?0:1],q:!!x.res,mv:x.bs.reduce((n,_,k)=>n+boardOf(x,k).m.length/2,0)});dbKey[y]=J(x);if(netMsg.startsWith('저장'))netMsg=''}
   catch(e){if(e?.code==='invalid_argument'){canWrite=false;netMsg=room?'이 계정은 저장 권한이 없어요. 상대가 함께 접속해 있는 동안 둘 수 있습니다.':'이 계정은 관전만 할 수 있어요. 게임 주인에게 편집자로 초대해 달라고 하세요.'}
     else{netMsg='저장이 늦어지고 있어요. 다시 시도합니다.';setTimeout(()=>save(y),2500)}}
   busy[y]=false;panel();if(again[y]){again[y]=false;save(y)}}
@@ -306,8 +310,8 @@ F.forEach((e,k)=>{
   e.f.addEventListener('keydown',v=>{const g=v.target.closest('.pt');if(!g)return;const i=+g.dataset.i;
     const d={ArrowUp:-5,ArrowDown:5,ArrowLeft:i%5?-1:0,ArrowRight:i%5<4?1:0}[v.key];
     if(d!==undefined){v.preventDefault();e.pts[i+d]?.focus()}else if(v.key==='Enter'||v.key===' '){v.preventDefault();tap(k,i)}})});
-for(const p of['A','B'])$('seat'+p).children[2].onclick=()=>{if(S[t][p]||!uid)return;const me=mine();
-  setMeta({[p]:{id:uid,n:api.nick},...(me?{[me]:null}:{})})};
+for(const p of['A','B'])$('seat'+p).children[2].onclick=()=>{if(S[t][p]||!uid||!ready)return;insist(()=>{const me=mine(),s=S[t],x={id:uid,n:api.nick};if(me===p||s[p])return;
+  !s.A&&!s.B&&(moves()||s.res)?newGame({[p]:x}):setMeta({[p]:x,...(me?{[me]:null}:{})})})};
 $('tm').children[1].onclick=e=>{const v=e.target.closest('button')?.dataset.s;if(v===undefined||!canSec()||+v===secs())return;
   if(online)setMeta({sec:+v});else{Lsec[t]=+v;keep();draw()}};
 $('nickE').onclick=()=>api.editNick();
@@ -325,7 +329,7 @@ $('acts').onclick=e=>{const a=e.target.closest('button')?.dataset.a,me=mine();if
   if(a==='ask'&&boardOf(S.c,0).ask!==side(me,0))setBoard(0,{ask:side(me,0)});
   if(a==='resign')setMeta({res:foe(me)});
   if(a==='kick')setMeta({[foe(me)]:null});
-  if(a==='leave')setMeta({[me]:null});
+  if(a==='leave')insist(()=>{const me=mine();if(!me)return;S[t][foe(me)]?setMeta({[me]:null}):newGame({[me]:null})});
   if(a==='same')newGame({});
   if(a==='swap')newGame({A:S[t].B,B:S[t].A})};
 function mode(y,on){t=y;online=on;sel=[-1,-1];prev=[null,null];sure='';api.at(ID[y]);

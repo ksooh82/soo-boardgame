@@ -122,7 +122,7 @@ root.innerHTML=HTML(G);
 const $=i=>root.querySelector('#p-'+i),offs=[],AT=G.id+(api.table>1?'--'+api.table:''),DOC='game/'+G.doc+(api.table>1?'~'+api.table:'');
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
 const cntOk=n=>n>=G.min&&n<=G.max&&(!G.counts||G.counts.includes(n));
-let online=true,S=blank(),L=null,Lo=0,Lsec=0,R=null,uid=null,db=null,room=null,peers=[],ready=false,canWrite=false,dbKey=J(S),busy=false,again=false,timer=0,sure='',netMsg='서버에 연결하는 중…',tstep=-1,dead=false,want=0,ui={sel:[]},seen=-1,lastKey='';
+let online=true,S=blank(),L=null,Lo=0,Lsec=0,R=null,uid=null,db=null,room=null,peers=[],ready=false,canWrite=false,dbKey=J(S),busy=false,again=false,timer=0,sure='',netMsg='서버에 연결하는 중…',tstep=-1,dead=false,ui={sel:[]},seen=-1,lastKey='';
 const ck={key:'',left:0,at:Date.now()},newUi=()=>({sel:[]}),seed=()=>Math.floor(Math.random()*2**31);
 const cfg=()=>online?(S.on?{n:S.ps.length,o:S.o,seed:S.seed}:null):L;
 const mv=()=>online?boardOf(S).m:L?L.m:[];
@@ -187,13 +187,15 @@ function put(x){S=x;sure='';save();draw()}
 const setMeta=p=>put({...S,...p,rev:S.rev+1});
 const setB=p=>{const b=boardOf(S);put({...S,b:{...b,...p,rev:b.rev+1}})};
 const begin=ps=>{const g=S.g+1;put({...S,ps,on:true,res:null,seed:seed(),g,rev:S.rev+1,b:board(g)})};
-function take(raw){const x=norm(G,raw);if(!x)return;dbKey=J(x);const n=merge(S,x);if(J(n)!==J(S)){S=n;draw()}
-  if(want&&mine()<0&&!S.on&&S.ps.length<G.max){want--;setTimeout(()=>{if(!dead&&mine()<0&&!S.on)sit()},200+Math.random()*700)}
+// 겹친 저장에서 밀린 앉기·일어나기는 4초 동안 최신 기록 위에 다시 한다
+let redo=null;const insist=f=>{redo={t:Date.now()+4000,f};f()},again_=()=>{if(redo)Date.now()>redo.t?redo=null:redo.f()};
+function take(raw){const x=norm(G,raw);if(!x)return;dbKey=J(x);const n=x.rev===S.rev?{...x,b:later(S.b,x.b)?S.b:x.b}:merge(S,x);if(J(n)!==J(S)){S=n;draw()}
+  again_();
   if(J(S)!==dbKey&&canWrite&&ready){clearTimeout(timer);timer=setTimeout(()=>J(S)!==dbKey&&save(),600+Math.random()*900)}}
 async function save(){
   if(!db||!canWrite||!ready)return;if(busy){again=true;return}busy=true;const x=S;
-  try{const r=x.on?run(G,{n:x.ps.length,o:x.o,seed:x.seed},boardOf(x).m,R):null;await db.doc(DOC).set({...x,over:!!(x.on&&(x.res!==null||r&&r.s.win!==null))});dbKey=J(x);if(netMsg.startsWith('저장'))netMsg=''}
-  catch(e){if(e?.code==='invalid_argument'){canWrite=false;netMsg=NOWRITE;want=0;S=norm(G,JSON.parse(dbKey))||blank();R=null;busy=again=false;draw();return}else{netMsg='저장이 늦어지고 있어요. 다시 시도합니다.';if(!dead)setTimeout(save,2500)}}
+  try{const r=x.on?run(G,{n:x.ps.length,o:x.o,seed:x.seed},boardOf(x).m,R):null;const w=!x.on?null:x.res!==null?(x.res<0?null:[x.res]):r?.s.win??null;await db.doc(DOC).set({...x,over:!!(x.on&&(x.res!==null||r&&r.s.win!==null)),w,q:x.res!==null,mv:boardOf(x).m.length});dbKey=J(x);if(netMsg.startsWith('저장'))netMsg=''}
+  catch(e){if(e?.code==='invalid_argument'){canWrite=false;netMsg=NOWRITE;redo=null;S=norm(G,JSON.parse(dbKey))||blank();R=null;busy=again=false;draw();return}else{netMsg='저장이 늦어지고 있어요. 다시 시도합니다.';if(!dead)setTimeout(save,2500)}}
   busy=false;panel();if(again){again=false;save()}}
 const NOWRITE='이 계정은 관전만 할 수 있어요. 함께 하려면 방 주인에게 이메일로 편집자 초대를 받아야 해요.';
 function sit(){if(!uid||!ready||S.on||S.ps.length>=G.max||mine()>=0)return;if(!canWrite){netMsg=NOWRITE;panel();return}setMeta({ps:[...S.ps,{id:uid,n:api.nick}]})}
@@ -216,8 +218,8 @@ $('set').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return
   if(d.s!==undefined){if(online)setMeta({sec:+d.s});else{Lsec=+d.s;draw()}}
   else if(d.o!==undefined){if(online)setMeta({o:+d.o});else{Lo=+d.o;draw()}}
   else if(d.l){L={n:+d.l,o:Lo,seed:seed(),m:[]};R=null;keep();draw()}
-  else if(d.a==='sit'){want=4;sit()}
-  else if(d.a==='leave'){want=0;setMeta({ps:S.ps.filter(p=>p.id!==uid)})}
+  else if(d.a==='sit')insist(sit)
+  else if(d.a==='leave')insist(()=>{if(mine()>=0&&!S.on)setMeta({ps:S.ps.filter(p=>p.id!==uid)})})
   else if(d.a==='start'&&cntOk(S.ps.length)){const k=Math.floor(Math.random()*S.ps.length);begin([...S.ps.slice(k),...S.ps.slice(0,k)])}};
 $('seats').onclick=e=>{const k=e.target.closest('[data-kick]')?.dataset.kick;if(k!==undefined&&!S.on)setMeta({ps:S.ps.filter((_,i)=>i!==+k)})};
 root.querySelector('.side').onclick=e=>{const a=e.target.closest('[data-a]')?.dataset.a,me=mine();if(!a)return;
@@ -231,7 +233,7 @@ root.querySelector('.side').onclick=e=>{const a=e.target.closest('[data-a]')?.da
   if(a==='quit')setMeta({res:S.ps.length===2?1-me:-1});
   if(a==='sub')auto(false);
   if(a==='again')begin([...S.ps.slice(1),S.ps[0]]);
-  if(a==='leave')setMeta({ps:S.ps.filter(p=>p.id!==uid),on:false,res:null,g:S.g+1})};
+  if(a==='leave')insist(()=>{if(mine()>=0&&(!S.on||end()))setMeta({ps:S.ps.filter(p=>p.id!==uid),on:false,res:null,g:S.g+(S.on?1:0)})})};
 $('nickE').onclick=()=>api.editNick();
 function rename(){$('nick').textContent=api.nick;const me=mine();if(!ready||!api.nick||me<0||S.ps[me].n===api.nick)return;setMeta({ps:S.ps.map((p,i)=>i===me?{id:uid,n:api.nick}:p)})}
 function auto(t){const a=G.moves(R.s);if(!a.length)return;const m=a[Math.random()*a.length|0];ui=newUi();if(online)setB({m:[...mv(),m],ask:null,auto:t});else{L.m=[...L.m,m];keep();draw()}}
